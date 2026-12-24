@@ -1,0 +1,115 @@
+import * as vscode from 'vscode';
+import { getLanguageService, newHTMLDataProvider, TextDocument, Node, CompletionList } from 'vscode-html-languageservice';
+import { getCSSLanguageService } from 'vscode-css-languageservice';
+
+const attrs = ['applicationName', 'border', 'borderStyle', 'caption', 'contextMenu', 'icon', 'innerBorder',
+  'maximizeButton', 'minimizeButton', 'navigable', 'scroll', 'scrollFlat', 'selection', 'showInTaskbar',
+  'singleInstance', 'sysMenu', 'version', 'windowState'];
+const html = getLanguageService({ customDataProviders: [newHTMLDataProvider('hta', {
+  version: 1.1, tags: [{ name: 'HTA:APPLICATION', attributes: attrs.map(name => ({ name })) }]
+})] });
+const css = getCSSLanguageService();
+
+const lsDoc = (d: vscode.TextDocument) => TextDocument.create(d.uri.toString(), 'html', d.version, d.getText());
+const range = (r: { start: { line: number; character: number }; end: { line: number; character: number } }) =>
+  new vscode.Range(r.start.line, r.start.character, r.end.line, r.end.character);
+
+/** Returns the <style> and <script> bodies. */
+function regions(doc: TextDocument) {
+  const found: { tag: string; start: number; end: number }[] = [];
+  const walk = (n: Node) => {
+    const tag = n.tag?.toLowerCase();
+    if ((tag === 'style' || tag === 'script') && n.startTagEnd !== undefined) {
+      found.push({ tag, start: n.startTagEnd, end: n.endTagStart ?? n.end });
+    }
+    n.children.forEach(walk);
+  };
+  html.parseHTMLDocument(doc).roots.forEach(walk);
+  return found;
+}
+
+/** Which language the cursor is in, plus the CSS-only virtual document. */
+function at(d: vscode.TextDocument, position: vscode.Position) {
+  const doc = lsDoc(d), offset = d.offsetAt(position), all = regions(doc);
+  const here = all.find(r => offset >= r.start && offset <= r.end)?.tag;
+  const src = doc.getText();
+  let out = src.replace(/[^\r\n]/g, ' ');
+  for (const r of all.filter(r => r.tag === 'style')) {
+    out = out.slice(0, r.start) + src.slice(r.start, r.end) + out.slice(r.end);
+  }
+  return { doc, here, cssDoc: TextDocument.create(doc.uri, 'css', d.version, out) };
+}
+
+function items(list: CompletionList) {
+  return list.items.map(i => {
+    const item = new vscode.CompletionItem(i.label, i.kind ? i.kind - 1 : undefined);
+    const edit = i.textEdit;
+    if (edit) {
+      item.range = range('range' in edit ? edit.range : edit.replace);
+      item.insertText = i.insertTextFormat === 2 ? new vscode.SnippetString(edit.newText) : edit.newText;
+    }
+    item.sortText = i.sortText;
+    item.filterText = i.filterText;
+    return item;
+  });
+}
+
+function markdown(value: any): vscode.MarkdownString[] {
+  return ([] as any[]).concat(value).map(v => new vscode.MarkdownString(typeof v === 'string' ? v : v.value));
+}
+
+export function registerWeb(context: vscode.ExtensionContext, selector: vscode.DocumentSelector) {
+  const problems = vscode.languages.createDiagnosticCollection('hta-css');
+  const validate = (d: vscode.TextDocument) => {
+    if (d.languageId !== 'hta') { return; }
+    const { cssDoc } = at(d, new vscode.Position(0, 0));
+    problems.set(d.uri, css.doValidation(cssDoc, css.parseStylesheet(cssDoc)).map(p =>
+      new vscode.Diagnostic(range(p.range), p.message, vscode.DiagnosticSeverity.Warning)));
+  };
+
+  context.subscriptions.push(
+    problems,
+    vscode.languages.registerCompletionItemProvider(selector, {
+      provideCompletionItems(d, position) {
+        const { doc, here, cssDoc } = at(d, position);
+        if (here === 'script') { return; } // TypeScript handles this
+        return items(here === 'style'
+          ? css.doComplete(cssDoc, position, css.parseStylesheet(cssDoc))
+          : html.doComplete(doc, position, html.parseHTMLDocument(doc)));
+      }
+    }, '<', '/', '=', '"', ':', '-', ' '),
+    vscode.languages.registerHoverProvider(selector, {
+      provideHover(d, position) {
+        const { doc, here, cssDoc } = at(d, position);
+        if (here === 'script') { return; }
+        const h = here === 'style'
+          ? css.doHover(cssDoc, position, css.parseStylesheet(cssDoc))
+          : html.doHover(doc, position, html.parseHTMLDocument(doc));
+        return h ? new vscode.Hover(markdown(h.contents), h.range && range(h.range)) : undefined;
+      }
+    }),
+    vscode.languages.registerDocumentFormattingEditProvider(selector, {
+      provideDocumentFormattingEdits(d, o) {
+        return html.format(lsDoc(d), undefined, { tabSize: o.tabSize, insertSpaces: o.insertSpaces })
+          .map(e => vscode.TextEdit.replace(range(e.range), e.newText));
+      }
+    }),
+    vscode.workspace.onDidOpenTextDocument(validate),
+    vscode.workspace.onDidChangeTextDocument(e => {
+      validate(e.document);
+      // Close a tag after typing > or /
+      const editor = vscode.window.activeTextEditor, change = e.contentChanges[0];
+      if (editor?.document !== e.document || e.document.languageId !== 'hta' ||
+          e.contentChanges.length !== 1 || (change.text !== '>' && change.text !== '/')) { return; }
+      const position = e.document.positionAt(change.rangeOffset + 1);
+      const { doc, here } = at(e.document, position);
+      if (here && change.text === '/') { return; }
+      const snippet = html.doTagComplete(doc, position, html.parseHTMLDocument(doc));
+      if (snippet) {
+        setTimeout(() => editor.insertSnippet(new vscode.SnippetString(snippet), position), 0);
+      }
+    }),
+    vscode.workspace.onDidCloseTextDocument(d => problems.delete(d.uri))
+  );
+  vscode.workspace.textDocuments.forEach(validate);
+}
