@@ -3,7 +3,8 @@ import ts from 'typescript';
 import path from 'path';
 import { registerWeb } from './web';
 import { registerTs, jsDoc } from './tsProviders';
-import { validateHTA, compatCode, COMPATIBILITY_SOURCE, HTAMode } from './compatibility';
+import { validateHTA, issuesOf, COMPATIBILITY_SOURCE, CompatibilityIssue, IEDocumentMode } from './compatibility';
+import { analyzeDocument } from './documentMode';
 
 const collection = vscode.languages.createDiagnosticCollection('hta');
 const SCRIPT_RE = /(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>)/gi;
@@ -86,7 +87,7 @@ function sync(doc: vscode.TextDocument): Entry {
   return entry;
 }
 
-function toDiagnostic(d: ts.Diagnostic, doc: vscode.TextDocument, source: string, code: string | number) {
+function toDiagnostic(d: ts.Diagnostic, doc: vscode.TextDocument) {
   const start = d.start ?? 0;
   const diag = new vscode.Diagnostic(
     new vscode.Range(doc.positionAt(start), doc.positionAt(start + (d.length ?? 0))),
@@ -94,8 +95,21 @@ function toDiagnostic(d: ts.Diagnostic, doc: vscode.TextDocument, source: string
     d.category === ts.DiagnosticCategory.Error ? vscode.DiagnosticSeverity.Error
       : d.category === ts.DiagnosticCategory.Warning ? vscode.DiagnosticSeverity.Warning
       : vscode.DiagnosticSeverity.Information);
-  diag.source = source;
-  diag.code = code;
+  diag.source = 'hta';
+  diag.code = d.code;
+  return diag;
+}
+
+function toIssueDiagnostic(issue: CompatibilityIssue, doc: vscode.TextDocument) {
+  const start = issue.start ?? 0;
+  const diag = new vscode.Diagnostic(
+    new vscode.Range(doc.positionAt(start), doc.positionAt(start + (issue.length ?? 0))),
+    issue.message,
+    issue.severity === 'error' ? vscode.DiagnosticSeverity.Error
+      : issue.severity === 'warning' ? vscode.DiagnosticSeverity.Warning
+      : vscode.DiagnosticSeverity.Information);
+  diag.source = COMPATIBILITY_SOURCE;
+  diag.code = issue.code;
   return diag;
 }
 
@@ -108,16 +122,18 @@ function check(doc: vscode.TextDocument) {
     collection.delete(doc.uri);
     return;
   }
-  const mode = cfg.get<HTAMode>('compatibility.mode', 'ie11');
+  // The HTML document mode is the single source of truth for both HTML and JS rules.
+  const analysis = analyzeDocument(doc.getText(), {
+    maxIE: cfg.get<IEDocumentMode>('compatibility.maxIE', 11),
+    fallbackMode: cfg.get<IEDocumentMode>('compatibility.fallbackMode', 7)
+  });
   const { service, file } = sync(doc);
   const diags = [...service.getSyntacticDiagnostics(file), ...service.getSemanticDiagnostics(file)]
     .filter(d => d.start !== undefined)
-    .map(d => toDiagnostic(d, doc, 'hta', d.code));
+    .map(d => toDiagnostic(d, doc));
   const source = service.getProgram()?.getSourceFile(file);
-  if (source) {
-    diags.push(...validateHTA(source, mode).map(d =>
-      toDiagnostic(d, doc, COMPATIBILITY_SOURCE, compatCode(d) ?? 'HTA000')));
-  }
+  const issues = [...analysis.issues, ...(source ? issuesOf(validateHTA(source, analysis.mode)) : [])];
+  diags.push(...issues.map(i => toIssueDiagnostic(i, doc)));
   collection.set(doc.uri, diags);
 }
 

@@ -67,14 +67,31 @@
           "default": true,
           "description": "Enable JavaScript diagnostics inside .hta files."
         },
-        "hta.compatibility.mode": {
-          "type": "string",
+        "hta.compatibility.maxIE": {
+          "type": "integer",
           "enum": [
-            "legacy",
-            "ie11"
+            5,
+            7,
+            8,
+            9,
+            10,
+            11
           ],
-          "default": "ie11",
-          "description": "Target HTA runtime for syntax and API compatibility diagnostics. 'legacy' targets IE8 (ES5), 'ie11' targets IE11 mode (also allows let/const and IE9+ APIs)."
+          "default": 11,
+          "description": "Highest IE document mode installed on the host. IE=edge resolves to this symbolic maximum (on an IE11 system, IE=edge is IE11, not Chromium Edge)."
+        },
+        "hta.compatibility.fallbackMode": {
+          "type": "integer",
+          "enum": [
+            5,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "default": 7,
+          "description": "Document mode assumed when the HTA has no recognized X-UA-Compatible declaration."
         }
       }
     },
