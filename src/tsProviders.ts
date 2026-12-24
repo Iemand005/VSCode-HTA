@@ -52,6 +52,27 @@ export function registerTs(context: vscode.ExtensionContext, selector: vscode.Do
       }
     }, '.', '"', "'"),
 
+    l.registerCompletionItemProvider(selector, {
+      provideCompletionItems(d, p) {
+        const c = at(d, p);
+        const line = d.lineAt(p.line).text;
+        const typed = /\/\*\*\s*$/.exec(line.slice(0, p.character));
+        if (!c || !typed) { return; }
+        const doc = c.service.getDocCommentTemplateAtPosition(c.file, c.offset, { generateReturnInDocTemplate: true });
+        const template = doc?.newText ?? '/** */';
+        // Escape snippet syntax, then put the cursor on the description line.
+        let body = template.replace(/[\\$}]/g, '\\$&').replace(/\r/g, '');
+        body = body.includes('\n') ? body.replace(/(\n\s*\* ?)/, '$1$0') : '/** $0 */';
+        body = body.replace(/\n[ \t]*/g, '\n '); // VS Code adds the line's indentation itself
+        const item = new vscode.CompletionItem('/** */', vscode.CompletionItemKind.Text);
+        item.detail = 'JSDoc comment';
+        item.insertText = new vscode.SnippetString(body);
+        const rest = /^\s*\*\//.exec(line.slice(p.character));
+        item.range = new vscode.Range(p.line, typed.index, p.line, p.character + (rest ? rest[0].length : 0));
+        return [item];
+      }
+    }, '*'),
+
     l.registerSignatureHelpProvider(selector, {
       provideSignatureHelp(d, p) {
         const c = at(d, p);

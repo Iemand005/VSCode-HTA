@@ -13,3 +13,4 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - Add a custom HTA language server for `.hta` files instead of the builtin HTML language support.
 - Add TypeScript language server to run for `<script>` blocks.
 - Add ActiveX and COM type completions to TypeScript language server inside `.hta` files.
+- Autocomplete JSDoc tag openings.
