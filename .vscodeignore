@@ -14,3 +14,10 @@ vsc-extension-quickstart.md
 **/.vscode-test.*
 **/debug.log
 !types/hta.d.ts
+
+# Ship TypeScript (compiler + lib.*.d.ts) for the TS language service in the extension host.
+!node_modules/typescript/package.json
+!node_modules/typescript/LICENSE.txt
+!node_modules/typescript/lib/typescript.js
+!node_modules/typescript/lib/typesMap.json
+!node_modules/typescript/lib/*.d.ts
