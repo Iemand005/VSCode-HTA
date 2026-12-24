@@ -1,0 +1,4 @@
+{
+  "scopeName": "text.html.hta",
+  "patterns": [{ "include": "text.html.derivative" }]
+}
