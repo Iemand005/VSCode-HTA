@@ -4,6 +4,12 @@ All notable changes to the "hta" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [Unreleased]
+## [0.0.1]
 
 - Associate `.hta` files with HTML language support and provide custom data for `<hta:application>`.
+
+## [0.0.2]
+
+- Add a custom HTA language server for `.hta` files instead of the builtin HTML language support.
+- Add TypeScript language server to run for `<script>` blocks.
+- Add ActiveX and COM type completions to TypeScript language server inside `.hta` files.
