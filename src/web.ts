@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { getLanguageService, newHTMLDataProvider, TextDocument, Node, CompletionList } from 'vscode-html-languageservice';
 import { getCSSLanguageService } from 'vscode-css-languageservice';
+import { formatHta } from './format';
 
 const attrs = ['applicationName', 'border', 'borderStyle', 'caption', 'contextMenu', 'icon', 'innerBorder',
   'maximizeButton', 'minimizeButton', 'navigable', 'scroll', 'scrollFlat', 'selection', 'showInTaskbar',
@@ -92,8 +93,11 @@ export function registerWeb(context: vscode.ExtensionContext, selector: vscode.D
     }),
     vscode.languages.registerDocumentFormattingEditProvider(selector, {
       provideDocumentFormattingEdits(d, o) {
-        return html.format(lsDoc(d), undefined, { tabSize: o.tabSize, insertSpaces: o.insertSpaces })
-          .map(e => vscode.TextEdit.replace(range(e.range), e.newText));
+        const text = d.getText();
+        let result = formatHta(text, { tabSize: o.tabSize, insertSpaces: o.insertSpaces });
+        if (d.eol === vscode.EndOfLine.CRLF) { result = result.replace(/\n/g, '\r\n'); }
+        const all = new vscode.Range(d.positionAt(0), d.positionAt(text.length));
+        return result === text ? [] : [vscode.TextEdit.replace(all, result)];
       }
     }),
     vscode.languages.registerFoldingRangeProvider(selector, {
