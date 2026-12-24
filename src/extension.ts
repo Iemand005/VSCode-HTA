@@ -152,6 +152,26 @@ const hover: vscode.HoverProvider = {
   }
 };
 
+const definition: vscode.DefinitionProvider = {
+  provideDefinition(doc, position) {
+    const offset = doc.offsetAt(position);
+    if (!inScript(doc.getText(), offset)) {
+      return;
+    }
+    const { service, file } = sync(doc);
+    return service.getDefinitionAtPosition(file, offset)?.map(d => {
+      const { start, length } = d.textSpan;
+      if (d.fileName === file) { // back to the .hta itself
+        return new vscode.Location(doc.uri, new vscode.Range(doc.positionAt(start), doc.positionAt(start + length)));
+      }
+      const source = service.getProgram()!.getSourceFile(d.fileName)!;
+      const a = source.getLineAndCharacterOfPosition(start);
+      const b = source.getLineAndCharacterOfPosition(start + length);
+      return new vscode.Location(vscode.Uri.file(d.fileName), new vscode.Range(a.line, a.character, b.line, b.character));
+    });
+  }
+};
+
 function schedule(doc: vscode.TextDocument, delay = 600) {
   const key = doc.uri.toString();
   clearTimeout(timers.get(key));
@@ -179,6 +199,7 @@ export function activate(context: vscode.ExtensionContext) {
     collection,
     vscode.languages.registerCompletionItemProvider(selector, completions, '.'),
     vscode.languages.registerHoverProvider(selector, hover),
+    vscode.languages.registerDefinitionProvider(selector, definition),
     vscode.workspace.onDidOpenTextDocument(d => schedule(d, 0)),
     vscode.workspace.onDidChangeTextDocument(e => schedule(e.document)),
     vscode.workspace.onDidSaveTextDocument(d => {
