@@ -28,6 +28,8 @@ export type CompatDiagnostic = ts.Diagnostic & { htaCode: string };
 export const modeLabel = (mode: HTAMode) => mode === 'ie11' ? 'IE11' : 'legacy';
 export const compatCode = (d: ts.Diagnostic): string | undefined =>
   'htaCode' in d ? (d as CompatDiagnostic).htaCode : undefined;
+const isBindingPattern = (n: ts.Node): n is ts.BindingPattern =>
+  ts.isObjectBindingPattern(n) || ts.isArrayBindingPattern(n);
 
 /** ES2015+ syntax that the HTA script host cannot parse. */
 export function validateHTASyntax(
