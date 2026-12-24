@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { getLanguageService, newHTMLDataProvider, TextDocument, Node, CompletionList } from 'vscode-html-languageservice';
 import { getCSSLanguageService } from 'vscode-css-languageservice';
 import { formatHta } from './format';
+import { xuaCompletions } from './xuaCompletions';
 
 const attrs = ['applicationName', 'border', 'borderStyle', 'caption', 'contextMenu', 'icon', 'innerBorder',
   'maximizeButton', 'minimizeButton', 'navigable', 'scroll', 'scrollFlat', 'selection', 'showInTaskbar',
@@ -76,11 +77,21 @@ export function registerWeb(context: vscode.ExtensionContext, selector: vscode.D
       provideCompletionItems(d, position) {
         const { doc, here, cssDoc } = at(d, position);
         if (here === 'script') { return; } // TypeScript handles this
+        const xua = xuaCompletions(doc.getText(), d.offsetAt(position));
+        if (xua) {
+          return xua.map(v => {
+            const item = new vscode.CompletionItem(v.label, vscode.CompletionItemKind.Value);
+            item.detail = v.detail;
+            item.documentation = new vscode.MarkdownString(v.documentation);
+            item.range = new vscode.Range(d.positionAt(v.range.start), d.positionAt(v.range.end));
+            return item;
+          });
+        }
         return items(here === 'style'
           ? css.doComplete(cssDoc, position, css.parseStylesheet(cssDoc))
           : html.doComplete(doc, position, html.parseHTMLDocument(doc)));
       }
-    }, '<', '/', '=', '"', ':', '-', ' '),
+    }, '<', '/', '=', '"', "'", ':', '-', ' '),
     vscode.languages.registerHoverProvider(selector, {
       provideHover(d, position) {
         const { doc, here, cssDoc } = at(d, position);

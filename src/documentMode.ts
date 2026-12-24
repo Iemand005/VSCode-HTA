@@ -1,5 +1,5 @@
-import { getLanguageService, TokenType } from 'vscode-html-languageservice';
 import { CompatibilityIssue, IEDocumentMode, VALID_IE_MODES, modeLabel, validateHTAElement } from './compatibility';
+import { HtmlAttribute, HtmlTag, scanHtml } from './htmlScan';
 
 export interface DocumentModeOptions {
   /** Highest IE document mode available on the host; IE=edge resolves to this symbolic maximum. */
@@ -14,7 +14,6 @@ export interface DocumentModeAnalysis {
 }
 
 const IE_TOKEN = /^IE\s*=\s*(EDGE|EMULATEIE(\d+)|\d+)$/i;
-const html = getLanguageService();
 
 /** Resolve the IE document mode selected by an X-UA-Compatible content value. */
 export function resolveDocumentMode(
@@ -45,59 +44,10 @@ export function resolveDocumentMode(
   return (supported.length ? Math.max(...supported) : fallbackMode) as IEDocumentMode;
 }
 
-interface Attribute { name: string; value: string; start: number; length: number; }
-interface Tag { name: string; start: number; length: number; attrs: Attribute[]; }
-
-/** Scan start tags and the doctype, keeping original document offsets. */
-function scanTags(text: string) {
-  const scanner = html.createScanner(text, 0);
-  const tags: Tag[] = [];
-  let token = scanner.scan();
-  let tag: Tag | undefined;
-  let attrName = '';
-  let doctype: string | undefined;
-
-  while (token !== TokenType.EOS) {
-    switch (token) {
-      case TokenType.Doctype:
-        doctype = scanner.getTokenText();
-        break;
-      case TokenType.StartTagOpen:
-        tag = { name: '', start: scanner.getTokenOffset(), length: 0, attrs: [] };
-        attrName = '';
-        break;
-      case TokenType.StartTag:
-        if (tag) { tag.name = scanner.getTokenText(); }
-        break;
-      case TokenType.AttributeName:
-        attrName = scanner.getTokenText().toLowerCase();
-        break;
-      case TokenType.AttributeValue: {
-        if (tag) {
-          let value = scanner.getTokenText();
-          let start = scanner.getTokenOffset();
-          if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.endsWith(value[0])) {
-            start += 1;
-            value = value.slice(1, -1);
-          }
-          if (attrName) { tag.attrs.push({ name: attrName, value, start, length: value.length }); }
-        }
-        attrName = '';
-        break;
-      }
-      case TokenType.StartTagClose:
-      case TokenType.StartTagSelfClose:
-        if (tag) {
-          tag.length = scanner.getTokenEnd() - tag.start;
-          tags.push(tag);
-          tag = undefined;
-        }
-        break;
-    }
-    token = scanner.scan();
-  }
-  return { tags, doctype };
-}
+const attrRange = (attr: HtmlAttribute | undefined, tag: HtmlTag) =>
+  attr?.valueStart !== undefined && attr.valueEnd !== undefined
+    ? { start: attr.valueStart, length: attr.valueEnd - attr.valueStart }
+    : { start: tag.start, length: tag.end - tag.start };
 
 /** Standards-mode doctypes keep EmulateIE out of quirks mode. */
 function hasValidDoctype(doctype: string | undefined) {
@@ -110,7 +60,7 @@ function hasValidDoctype(doctype: string | undefined) {
 export function analyzeDocument(text: string, options: DocumentModeOptions = {}): DocumentModeAnalysis {
   const maxIE = options.maxIE ?? 11;
   const fallbackMode = options.fallbackMode ?? 7;
-  const { tags, doctype } = scanTags(text);
+  const { tags, doctype } = scanHtml(text);
   const doctypeOk = hasValidDoctype(doctype);
   const issues: CompatibilityIssue[] = [];
 
@@ -131,7 +81,7 @@ export function analyzeDocument(text: string, options: DocumentModeOptions = {})
       const parts = content.split(',').map(s => s.trim()).filter(Boolean);
       const invalid = parts.filter(s => !IE_TOKEN.test(s));
       if (invalid.length) {
-        const at = contentAttr ?? { start: meta.start, length: meta.length };
+        const at = attrRange(contentAttr, meta);
         issues.push({
           code: 'HTA056',
           severity: 'warning',
@@ -146,8 +96,8 @@ export function analyzeDocument(text: string, options: DocumentModeOptions = {})
           code: 'HTA059',
           severity: 'information',
           message: `${emulate} without a valid doctype falls back to IE5 quirks mode.`,
-          start: contentAttr?.start ?? meta.start,
-          length: contentAttr?.length ?? meta.length
+          start: attrRange(contentAttr, meta).start,
+          length: attrRange(contentAttr, meta).length
         });
       }
       return { meta, content, mode: resolveDocumentMode(content, doctypeOk, maxIE, fallbackMode) };
@@ -162,7 +112,7 @@ export function analyzeDocument(text: string, options: DocumentModeOptions = {})
           severity: 'warning',
           message: `Conflicting X-UA-Compatible declarations; IE uses the first, resolving to ${modeLabel(mode)}.`,
           start: f.meta.start,
-          length: f.meta.length
+          length: f.meta.end - f.meta.start
         });
       }
     }
@@ -176,7 +126,7 @@ export function analyzeDocument(text: string, options: DocumentModeOptions = {})
         severity: 'warning',
         message,
         start: tag.start,
-        length: tag.length
+        length: tag.end - tag.start
       });
     }
   }
