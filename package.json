@@ -46,6 +46,11 @@
         "embeddedLanguages": {
           "source.js": "javascript",
           "source.css": "css"
+        },
+        "tokenTypes": {
+          "entity.name.type.instance.jsdoc": "other",
+          "variable.other.jsdoc": "other",
+          "punctuation.definition.template-expression": "other"
         }
       }
     ],
