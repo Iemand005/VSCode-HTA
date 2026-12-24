@@ -22,15 +22,7 @@ const esbuildProblemMatcherPlugin = {
 		});
 	},
 };
-/**
- * @typedef {string | number} nig
- */
-/** 
-     * @param {string | number} i
-     */
-    function read(i) {
-      try { return sh.RegRead(path(i.toString())); } catch (e) { return null; }
-    }
+
 async function main() {
 	const ctx = await esbuild.context({
 		entryPoints: [
