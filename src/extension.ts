@@ -3,6 +3,7 @@ import ts from 'typescript';
 import path from 'path';
 import { registerWeb } from './web';
 import { registerTs, jsDoc } from './tsProviders';
+import { validateHTA, compatCode, COMPATIBILITY_SOURCE, HTAMode } from './compatibility';
 
 const collection = vscode.languages.createDiagnosticCollection('hta');
 const SCRIPT_RE = /(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>)/gi;
@@ -85,28 +86,39 @@ function sync(doc: vscode.TextDocument): Entry {
   return entry;
 }
 
+function toDiagnostic(d: ts.Diagnostic, doc: vscode.TextDocument, source: string, code: string | number) {
+  const start = d.start ?? 0;
+  const diag = new vscode.Diagnostic(
+    new vscode.Range(doc.positionAt(start), doc.positionAt(start + (d.length ?? 0))),
+    ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+    d.category === ts.DiagnosticCategory.Error ? vscode.DiagnosticSeverity.Error
+      : d.category === ts.DiagnosticCategory.Warning ? vscode.DiagnosticSeverity.Warning
+      : vscode.DiagnosticSeverity.Information);
+  diag.source = source;
+  diag.code = code;
+  return diag;
+}
+
 function check(doc: vscode.TextDocument) {
   if (!isHta(doc)) {
     return;
   }
-  if (!vscode.workspace.getConfiguration('hta').get('diagnostics.enable', true)) {
+  const cfg = vscode.workspace.getConfiguration('hta');
+  if (!cfg.get('diagnostics.enable', true)) {
     collection.delete(doc.uri);
     return;
   }
+  const mode = cfg.get<HTAMode>('compatibility.mode', 'ie11');
   const { service, file } = sync(doc);
-  const diags = [...service.getSyntacticDiagnostics(file), ...service.getSemanticDiagnostics(file)];
-  collection.set(doc.uri, diags.filter(d => d.start !== undefined).map(d => {
-    const start = d.start ?? 0;
-    const diag = new vscode.Diagnostic(
-      new vscode.Range(doc.positionAt(start), doc.positionAt(start + (d.length ?? 0))),
-      ts.flattenDiagnosticMessageText(d.messageText, '\n'),
-      d.category === ts.DiagnosticCategory.Error ? vscode.DiagnosticSeverity.Error
-        : d.category === ts.DiagnosticCategory.Warning ? vscode.DiagnosticSeverity.Warning
-        : vscode.DiagnosticSeverity.Information);
-    diag.source = 'hta';
-    diag.code = d.code;
-    return diag;
-  }));
+  const diags = [...service.getSyntacticDiagnostics(file), ...service.getSemanticDiagnostics(file)]
+    .filter(d => d.start !== undefined)
+    .map(d => toDiagnostic(d, doc, 'hta', d.code));
+  const source = service.getProgram()?.getSourceFile(file);
+  if (source) {
+    diags.push(...validateHTA(source, mode).map(d =>
+      toDiagnostic(d, doc, COMPATIBILITY_SOURCE, compatCode(d) ?? 'HTA000')));
+  }
+  collection.set(doc.uri, diags);
 }
 
 /** True only inside a script body that extractScripts kept. */

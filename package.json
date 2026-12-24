@@ -59,6 +59,25 @@
         "./hta.html-data.json"
       ]
     },
+    "configuration": {
+      "title": "HTA",
+      "properties": {
+        "hta.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable JavaScript diagnostics inside .hta files."
+        },
+        "hta.compatibility.mode": {
+          "type": "string",
+          "enum": [
+            "legacy",
+            "ie11"
+          ],
+          "default": "ie11",
+          "description": "Target HTA runtime for syntax and API compatibility diagnostics. 'legacy' targets IE8 (ES5), 'ie11' targets IE11 mode (also allows let/const and IE9+ APIs)."
+        }
+      }
+    },
     "commands": [
       {
         "command": "hta.helloWorld",
