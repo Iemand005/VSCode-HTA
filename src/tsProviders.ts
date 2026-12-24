@@ -26,7 +26,7 @@ export function registerTs(context: vscode.ExtensionContext, selector: vscode.Do
   /** Service and offset, only when the cursor is in a script. */
   const at = (d: vscode.TextDocument, p: vscode.Position) => {
     const offset = d.offsetAt(p);
-    return inScript(d.getText(), offset) ? { ...sync(d), offset } : undefined;
+    return inScript(d.getText(), offset) ? Object.assign(sync(d), { offset }) : undefined;
   };
   const kinds: Record<string, vscode.CompletionItemKind> = {
     method: vscode.CompletionItemKind.Method, function: vscode.CompletionItemKind.Function,
@@ -67,7 +67,16 @@ export function registerTs(context: vscode.ExtensionContext, selector: vscode.Do
         const line = d.lineAt(p.line).text;
         const typed = /\/\*\*\s*$/.exec(line.slice(0, p.character));
         if (!c || !typed) { return; }
+        // An unclosed /** swallows the code below it, so close it in a temporary copy first.
+        const entry = c as typeof c & { text: string; version: number };
+        const { text: saved, version } = entry;
+        if (!/^[ \t]*\*\//.test(line.slice(p.character))) {
+          entry.text = saved.slice(0, c.offset) + ' */' + saved.slice(c.offset);
+          entry.version = -2 - version;
+        }
         const doc = c.service.getDocCommentTemplateAtPosition(c.file, c.offset, { generateReturnInDocTemplate: true });
+        entry.text = saved;
+        entry.version = version;
         const template = doc?.newText ?? '/** */';
         // Same placeholder order as VS Code: each {*} and description, then the summary line.
         let n = 1;
