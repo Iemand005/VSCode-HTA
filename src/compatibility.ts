@@ -75,12 +75,12 @@ export function validateHTASyntax(
       }
     }
 
-    if (ts.isVariableDeclaration(node) && ts.isBindingPattern(node.name)) {
+    if (ts.isVariableDeclaration(node) && isBindingPattern(node.name)) {
       report(node.name, 'Destructuring');
     }
 
     if (ts.isParameter(node)) {
-      if (ts.isBindingPattern(node.name)) { report(node.name, 'Parameter destructuring'); }
+      if (isBindingPattern(node.name)) { report(node.name, 'Parameter destructuring'); }
       if (node.dotDotDotToken) { report(node, 'Rest parameters'); }
       if (node.initializer) { report(node.initializer, 'Default parameters'); }
     }
@@ -171,7 +171,7 @@ export function validateHTARuntime(
   const declared = new Set<string>();
   const collect = (n: ts.Node) => {
     if ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isFunctionDeclaration(n)) &&
-        ts.isIdentifier(n.name)) {
+        n.name && ts.isIdentifier(n.name)) {
       declared.add(n.name.text);
     }
     ts.forEachChild(n, collect);
