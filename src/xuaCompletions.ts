@@ -44,8 +44,9 @@ export function xuaCompletions(text: string, offset: number): XUACompletion[] | 
     return;
   }
 
-  // Always replace the entire content value, so we never leave a duplicate prefix behind.
-  const range = { start: content.valueStart, end: Math.max(offset, content.valueEnd) };
+  // Replace the whole typed value (or the whole closed value), never surrounding HTML.
+  const end = content.closed ? Math.max(offset, content.valueEnd) : offset;
+  const range = { start: content.valueStart, end };
   const typed = text.slice(content.valueStart, offset).trim().toLowerCase();
   const matches = !typed ? XUA_VALUES : XUA_VALUES.filter(v => {
     const label = v.label.toLowerCase();

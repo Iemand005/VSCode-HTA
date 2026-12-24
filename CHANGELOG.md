@@ -17,3 +17,4 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - Add HTA file formatting support.
 - Add JSDoc syntax highlight.
 - Add HTA syntax and runtime API compatibility diagnostics, with the IE document mode auto-detected from `<meta http-equiv="X-UA-Compatible">` (`IE=edge` resolves to a configurable maximum) and `<HTA:APPLICATION>` warnings for IE10+ modes.
+- Add context-aware autocomplete for `<meta http-equiv="X-UA-Compatible" content="...">` values.

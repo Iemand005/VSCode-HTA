@@ -56,6 +56,12 @@ suite('X-UA-Compatible completions', () => {
     assert.strictEqual(r.text.slice(r.result![0].range.start, r.result![0].range.end), 'IE=11');
   });
 
+  test('unfinished tag does not capture following HTML in its replacement range', () => {
+    const r = at('<meta http-equiv="X-UA-Compatible" content="|\n<meta http-equiv="X-UA-Compatible" content="IE=11">');
+    assert.deepStrictEqual(r.labels, all);
+    assert.strictEqual(r.text.slice(r.result![0].range.start, r.result![0].range.end), '');
+  });
+
   test('does not trigger in unrelated attributes, tags, comments or text', () => {
     assert.strictEqual(at('<meta name="X-UA-Compatible" content="|').labels, undefined);
     assert.strictEqual(at('<div http-equiv="X-UA-Compatible" content="|').labels, undefined);

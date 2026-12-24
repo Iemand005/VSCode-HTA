@@ -11,6 +11,8 @@ export interface HtmlAttribute {
   valueEnd?: number;
   /** Quote character, when the value was quoted. */
   quote?: '"' | "'";
+  /** True when a quoted value had a matching closing quote. */
+  closed?: boolean;
 }
 
 export interface HtmlTag {
@@ -54,23 +56,25 @@ export function scanHtml(text: string): { tags: HtmlTag[]; doctype?: string } {
         break;
       case TokenType.AttributeValue: {
         if (attr) {
-          let value = scanner.getTokenText();
-          let start = scanner.getTokenOffset();
-          let end = scanner.getTokenEnd();
-          const quote = value[0] === '"' || value[0] === "'" ? value[0] : undefined;
+          const raw = scanner.getTokenText();
+          const tokenStart = scanner.getTokenOffset();
+          const quote = raw[0] === '"' || raw[0] === "'" ? raw[0] : undefined;
           if (quote) {
-            start += 1;
-            if (value.length >= 2 && value.endsWith(quote)) {
-              value = value.slice(1, -1);
-              end -= 1;
-            } else {
-              value = value.slice(1);
-            }
+            const inner = raw.slice(1);
+            const close = inner.indexOf(quote);
+            const breakAt = inner.search(/[<\r\n]/);
+            // Don't let an unfinished quote swallow following tags or lines.
+            const limit = breakAt !== -1 && (close === -1 || breakAt < close) ? breakAt : close;
+            attr.value = limit !== -1 ? inner.slice(0, limit) : inner;
+            attr.valueStart = tokenStart + 1;
+            attr.valueEnd = limit !== -1 ? tokenStart + 1 + limit : scanner.getTokenEnd();
+            attr.quote = quote;
+            attr.closed = limit !== -1 && limit === close;
+          } else {
+            attr.value = raw;
+            attr.valueStart = tokenStart;
+            attr.valueEnd = scanner.getTokenEnd();
           }
-          attr.value = value;
-          attr.valueStart = start;
-          attr.valueEnd = end;
-          attr.quote = quote;
         }
         attrName = '';
         break;
