@@ -15,3 +15,4 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - Add ActiveX and COM type completions to TypeScript language server inside `.hta` files.
 - Autocomplete JSDoc tag openings.
 - Add HTA file formatting support.
+- Add JSDoc syntax highlight.
