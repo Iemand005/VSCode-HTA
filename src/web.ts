@@ -5,9 +5,11 @@ import { getCSSLanguageService } from 'vscode-css-languageservice';
 const attrs = ['applicationName', 'border', 'borderStyle', 'caption', 'contextMenu', 'icon', 'innerBorder',
   'maximizeButton', 'minimizeButton', 'navigable', 'scroll', 'scrollFlat', 'selection', 'showInTaskbar',
   'singleInstance', 'sysMenu', 'version', 'windowState'];
-const html = getLanguageService({ customDataProviders: [newHTMLDataProvider('hta', {
-  version: 1.1, tags: [{ name: 'HTA:APPLICATION', attributes: attrs.map(name => ({ name })) }]
-})] });
+const html = getLanguageService({
+  customDataProviders: [newHTMLDataProvider('hta', {
+    version: 1.1, tags: [{ name: 'HTA:APPLICATION', attributes: attrs.map(name => ({ name })) }]
+  })]
+});
 const css = getCSSLanguageService();
 
 const lsDoc = (d: vscode.TextDocument) => TextDocument.create(d.uri.toString(), 'html', d.version, d.getText());
@@ -94,13 +96,40 @@ export function registerWeb(context: vscode.ExtensionContext, selector: vscode.D
           .map(e => vscode.TextEdit.replace(range(e.range), e.newText));
       }
     }),
+    vscode.languages.registerFoldingRangeProvider(selector, {
+      provideFoldingRanges(d) {
+        return html.getFoldingRanges(lsDoc(d)).map(r => new vscode.FoldingRange(r.startLine, r.endLine));
+      }
+    }),
+    vscode.languages.registerLinkedEditingRangeProvider(selector, {
+      provideLinkedEditingRanges(d, position) {
+        const { doc, here } = at(d, position);
+        const found = here ? null : html.findLinkedEditingRanges(doc, position, html.parseHTMLDocument(doc));
+        return found ? new vscode.LinkedEditingRanges(found.map(range)) : undefined;
+      }
+    }),
+    vscode.languages.registerColorProvider(selector, {
+      provideDocumentColors(d) {
+        const { cssDoc } = at(d, new vscode.Position(0, 0));
+        return css.findDocumentColors(cssDoc, css.parseStylesheet(cssDoc)).map(c => new vscode.ColorInformation(
+          range(c.range), new vscode.Color(c.color.red, c.color.green, c.color.blue, c.color.alpha)));
+      },
+      provideColorPresentations(color, ctx) {
+        const { cssDoc } = at(ctx.document, ctx.range.start);
+        return css.getColorPresentations(cssDoc, css.parseStylesheet(cssDoc), color, ctx.range).map(p => {
+          const result = new vscode.ColorPresentation(p.label);
+          if (p.textEdit) { result.textEdit = vscode.TextEdit.replace(range(p.textEdit.range), p.textEdit.newText); }
+          return result;
+        });
+      }
+    }),
     vscode.workspace.onDidOpenTextDocument(validate),
     vscode.workspace.onDidChangeTextDocument(e => {
       validate(e.document);
       // Close a tag after typing > or /
       const editor = vscode.window.activeTextEditor, change = e.contentChanges[0];
       if (editor?.document !== e.document || e.document.languageId !== 'hta' ||
-          e.contentChanges.length !== 1 || (change.text !== '>' && change.text !== '/')) { return; }
+        e.contentChanges.length !== 1 || (change.text !== '>' && change.text !== '/')) { return; }
       const position = e.document.positionAt(change.rangeOffset + 1);
       const { doc, here } = at(e.document, position);
       if (here && change.text === '/') { return; }

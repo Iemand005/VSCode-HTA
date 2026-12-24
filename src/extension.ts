@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import ts from 'typescript';
 import path from 'path';
 import { registerWeb } from './web';
+import { registerTs } from './tsProviders';
 
 const collection = vscode.languages.createDiagnosticCollection('hta');
 const SCRIPT_RE = /(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>)/gi;
@@ -42,7 +43,7 @@ function createEntry(doc: vscode.TextDocument): Entry {
   const cfgPath = ts.findConfigFile(norm(path.dirname(doc.fileName)), ts.sys.fileExists, 'jsconfig.json');
   if (cfgPath) {
     const cfg = ts.getParsedCommandLineOfConfigFile(
-      cfgPath, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => { } });
+      cfgPath, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} });
     if (cfg) {
       options = cfg.options;
       extra = cfg.fileNames.filter(f => norm(f) !== file);
@@ -101,7 +102,7 @@ function check(doc: vscode.TextDocument) {
       ts.flattenDiagnosticMessageText(d.messageText, '\n'),
       d.category === ts.DiagnosticCategory.Error ? vscode.DiagnosticSeverity.Error
         : d.category === ts.DiagnosticCategory.Warning ? vscode.DiagnosticSeverity.Warning
-          : vscode.DiagnosticSeverity.Information);
+        : vscode.DiagnosticSeverity.Information);
     diag.source = 'hta';
     diag.code = d.code;
     return diag;
@@ -120,21 +121,6 @@ function inScript(text: string, offset: number) {
   }
   return false;
 }
-
-const completions: vscode.CompletionItemProvider = {
-  provideCompletionItems(doc, position) {
-    const offset = doc.offsetAt(position);
-    if (!inScript(doc.getText(), offset)) {
-      return;
-    }
-    const { service, file } = sync(doc);
-    return service.getCompletionsAtPosition(file, offset, {})?.entries.map(e => {
-      const item = new vscode.CompletionItem(e.name);
-      item.sortText = e.sortText;
-      return item;
-    });
-  }
-};
 
 const hover: vscode.HoverProvider = {
   provideHover(doc, position) {
@@ -194,10 +180,10 @@ export function activate(context: vscode.ExtensionContext) {
   const selector: vscode.DocumentSelector = { language: 'hta' };
 
   registerWeb(context, selector);
+  registerTs(context, selector, sync, inScript);
 
   context.subscriptions.push(
     collection,
-    vscode.languages.registerCompletionItemProvider(selector, completions, '.'),
     vscode.languages.registerHoverProvider(selector, hover),
     vscode.languages.registerDefinitionProvider(selector, definition),
     vscode.workspace.onDidOpenTextDocument(d => schedule(d, 0)),
