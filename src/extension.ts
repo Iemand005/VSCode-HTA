@@ -170,7 +170,8 @@ function close(doc: vscode.TextDocument) {
 
 export function activate(context: vscode.ExtensionContext) {
   typesFile = norm(path.join(context.extensionPath, 'types', 'hta.d.ts'));
-  const selector: vscode.DocumentSelector = { scheme: 'file', pattern: '**/*.[hH][tT][aA]' };
+  // const selector: vscode.DocumentSelector = { scheme: 'file', pattern: '**/*.[hH][tT][aA]' };
+  const selector: vscode.DocumentSelector = { language: 'hta' };
 
   context.subscriptions.push(
     collection,
