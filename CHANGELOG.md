@@ -22,3 +22,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ## [0.0.3]
 
 - Fix: Bundle TS libs with vsix package.
+
+## [0.0.4]
+
+- Add DefinitelyTyped ActiveX type defs to vsix package.
