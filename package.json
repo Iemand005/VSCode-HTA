@@ -21,10 +21,31 @@
   "contributes": {
     "languages": [
       {
+        "id": "hta",
+        "aliases": [
+          "HTML Application",
+          "hta"
+        ],
+        "extensions": [
+          ".hta"
+        ]
+      },
+      {
         "id": "html",
         "extensions": [
           ".hta"
         ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "hta",
+        "scopeName": "text.html.hta",
+        "path": "./syntaxes/hta.tmLanguage.json",
+        "embeddedLanguages": {
+          "source.js": "javascript",
+          "source.css": "css"
+        }
       }
     ],
     "html": {
