@@ -4,7 +4,7 @@ import ts from 'typescript';
 /** Description plus @param, @returns and other tags, as Markdown. */
 export function jsDoc(documentation?: ts.SymbolDisplayPart[], tags?: ts.JSDocTagInfo[]) {
   const lines = [ts.displayPartsToString(documentation),
-    ...(tags ?? []).map(t => `*@${t.name}* ${ts.displayPartsToString(t.text)}`)];
+  ...(tags ?? []).map(t => `*@${t.name}* ${ts.displayPartsToString(t.text)}`)];
   return new vscode.MarkdownString(lines.filter(Boolean).join('\n\n'));
 }
 
@@ -69,12 +69,21 @@ export function registerTs(context: vscode.ExtensionContext, selector: vscode.Do
         if (!c || !typed) { return; }
         const doc = c.service.getDocCommentTemplateAtPosition(c.file, c.offset, { generateReturnInDocTemplate: true });
         const template = doc?.newText ?? '/** */';
-        // Escape snippet syntax, then put the cursor on the description line.
-        let body = template.replace(/[\\$}]/g, '\\$&').replace(/\r/g, '');
-        body = body.includes('\n') ? body.replace(/(\n\s*\* ?)/, '$1$0') : '/** $0 */';
-        body = body.replace(/\n[ \t]*/g, '\n '); // VS Code adds the line's indentation itself
+        // Same placeholder order as VS Code: each {*} and description, then the summary line.
+        let n = 1;
+        let body = template.replace(/\r/g, '').replace(/\$/g, '\\$')
+          .replace(/^[ \t]*(?=(\/|[ ]\*))/gm, '')
+          .replace(/^(\/\*\*\s*\*[ \t]*)$/m, '$1$$0')
+          .replace(/\* @param([ \t]\{[^\n]*\})?[ \t]+(\S+)[ \t]*$/gm, (_all, type: string | undefined, name: string) => {
+            const shown = type === ' {any}' || type === ' {*}' || !type ? `{\${${n++}:*}}` : type.trim();
+            return `* @param ${shown} ${name} \${${n++}}`;
+          })
+          .replace(/\* @returns[ \t]*$/gm, () => `* @returns \${${n++}}`);
+        if (!body.includes('\n')) { body = '/** $0 */'; }
         const item = new vscode.CompletionItem('/** */', vscode.CompletionItemKind.Text);
         item.detail = 'JSDoc comment';
+        item.preselect = true; // so Enter accepts it
+        item.sortText = '\0';
         item.insertText = new vscode.SnippetString(body);
         const rest = /^\s*\*\//.exec(line.slice(p.character));
         item.range = new vscode.Range(p.line, typed.index, p.line, p.character + (rest ? rest[0].length : 0));
