@@ -21,3 +21,20 @@ vsc-extension-quickstart.md
 !node_modules/typescript/lib/typescript.js
 !node_modules/typescript/lib/typesMap.json
 !node_modules/typescript/lib/*.d.ts
+
+# Ship DefinitelyTyped ActiveX types referenced by types/hta.d.ts (including activex-shell's transitive activex-shdocvw).
+!node_modules/@types/activex-interop/index.d.ts
+!node_modules/@types/activex-interop/package.json
+!node_modules/@types/activex-interop/LICENSE
+!node_modules/@types/activex-iwshruntimelibrary/index.d.ts
+!node_modules/@types/activex-iwshruntimelibrary/package.json
+!node_modules/@types/activex-iwshruntimelibrary/LICENSE
+!node_modules/@types/activex-scripting/index.d.ts
+!node_modules/@types/activex-scripting/package.json
+!node_modules/@types/activex-scripting/LICENSE
+!node_modules/@types/activex-shell/index.d.ts
+!node_modules/@types/activex-shell/package.json
+!node_modules/@types/activex-shell/LICENSE
+!node_modules/@types/activex-shdocvw/index.d.ts
+!node_modules/@types/activex-shdocvw/package.json
+!node_modules/@types/activex-shdocvw/LICENSE
