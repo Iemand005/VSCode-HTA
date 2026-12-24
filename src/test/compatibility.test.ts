@@ -54,7 +54,7 @@ suite('HTA compatibility diagnostics', () => {
     const [d] = validateHTASyntax(src, 'ie11');
     assert.strictEqual(d.category, ts.DiagnosticCategory.Error);
     assert.strictEqual(d.code, 90001);
-    assert.strictEqual(src.text.slice(d.start, d.start! + d.length), '() => 1');
+    assert.strictEqual(src.text.slice(d.start, d.start! + d.length!), '() => 1');
     assert.strictEqual(compatCode(d), 'HTA001');
   });
 });
