@@ -35,6 +35,7 @@ async function main() {
 		sourcesContent: false,
 		platform: 'node',
 		outfile: 'dist/extension.js',
+		mainFields: ['module', 'main'],
 		external: ['vscode'],
 		logLevel: 'silent',
 		plugins: [
