@@ -36,7 +36,7 @@ function createEntry(doc: vscode.TextDocument): Entry {
   const file = norm(doc.fileName) + '.js';
   let options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES5,
-    lib: ['lib.es5.d.ts', 'lib.dom.d.ts', 'lib.scripthost.d.ts'],
+    lib: ['lib.es5.d.ts', 'lib.dom.d.ts'],
     types: []
   };
   let extra: string[] = [];
@@ -138,6 +138,26 @@ const hover: vscode.HoverProvider = {
   }
 };
 
+/** For “new ActiveXObject(progId)”, the declaration of the object that ProgID creates. */
+function comType(service: ts.LanguageService, file: string, offset: number): ts.DefinitionInfo[] | undefined {
+  const program = service.getProgram()!, source = program.getSourceFile(file)!;
+  let found: ts.NewExpression | undefined;
+  const walk = (n: ts.Node) => {
+    if (ts.isNewExpression(n) && n.expression.getText(source) === 'ActiveXObject' &&
+        offset >= n.expression.getStart(source) && offset <= n.expression.end) {
+      found = n;
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(source);
+  const decl = found && program.getTypeChecker().getTypeAtLocation(found).getSymbol()?.declarations?.[0];
+  if (!decl) { return; }
+  const file2 = decl.getSourceFile();
+  const name = ts.getNameOfDeclaration(decl) ?? decl;
+  const start = name.getStart(file2);
+  return [{ fileName: file2.fileName, textSpan: { start, length: name.end - start } } as ts.DefinitionInfo];
+}
+
 const definition: vscode.DefinitionProvider = {
   provideDefinition(doc, position) {
     const offset = doc.offsetAt(position);
@@ -145,7 +165,7 @@ const definition: vscode.DefinitionProvider = {
       return;
     }
     const { service, file } = sync(doc);
-    return service.getDefinitionAtPosition(file, offset)?.map(d => {
+    return (comType(service, file, offset) ?? service.getDefinitionAtPosition(file, offset))?.map(d => {
       const { start, length } = d.textSpan;
       if (d.fileName === file) { // back to the .hta itself
         return new vscode.Location(doc.uri, new vscode.Range(doc.positionAt(start), doc.positionAt(start + length)));
