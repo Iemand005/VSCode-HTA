@@ -1,6 +1,13 @@
 import * as vscode from 'vscode';
 import ts from 'typescript';
 
+/** Description plus @param, @returns and other tags, as Markdown. */
+export function jsDoc(documentation?: ts.SymbolDisplayPart[], tags?: ts.JSDocTagInfo[]) {
+  const lines = [ts.displayPartsToString(documentation),
+    ...(tags ?? []).map(t => `*@${t.name}* ${ts.displayPartsToString(t.text)}`)];
+  return new vscode.MarkdownString(lines.filter(Boolean).join('\n\n'));
+}
+
 type Sync = (d: vscode.TextDocument) => { service: ts.LanguageService; file: string };
 type InScript = (text: string, offset: number) => boolean;
 const text = (p?: ts.SymbolDisplayPart[]) => ts.displayPartsToString(p);
@@ -36,6 +43,8 @@ export function registerTs(context: vscode.ExtensionContext, selector: vscode.Do
         return c && c.service.getCompletionsAtPosition(c.file, c.offset, {})?.entries.map(e => {
           const item = new vscode.CompletionItem(e.name, kinds[e.kind]) as Item;
           item.sortText = e.sortText;
+          if (e.insertText) { item.insertText = e.insertText; }
+          if (e.replacementSpan) { item.range = span(d, e.replacementSpan); }
           item.doc = d;
           item.offset = c.offset;
           return item;
@@ -46,11 +55,11 @@ export function registerTs(context: vscode.ExtensionContext, selector: vscode.Do
         const info = service.getCompletionEntryDetails(file, item.offset, String(item.label), {}, undefined, {}, undefined);
         if (info) {
           item.detail = text(info.displayParts);
-          item.documentation = text(info.documentation);
+          item.documentation = jsDoc(info.documentation, info.tags);
         }
         return item;
       }
-    }, '.', '"', "'"),
+    }, '.', '"', "'", '@', '{', '<', '#'),
 
     l.registerCompletionItemProvider(selector, {
       provideCompletionItems(d, p) {
@@ -84,8 +93,8 @@ export function registerTs(context: vscode.ExtensionContext, selector: vscode.Do
         result.signatures = help.items.map(i => {
           const params = i.parameters.map(x => text(x.displayParts));
           const label = text(i.prefixDisplayParts) + params.join(text(i.separatorDisplayParts)) + text(i.suffixDisplayParts);
-          const sig = new vscode.SignatureInformation(label, text(i.documentation));
-          sig.parameters = params.map(x => new vscode.ParameterInformation(x));
+          const sig = new vscode.SignatureInformation(label, jsDoc(i.documentation, i.tags));
+          sig.parameters = i.parameters.map((x, n) => new vscode.ParameterInformation(params[n], jsDoc(x.documentation)));
           return sig;
         });
         return result;

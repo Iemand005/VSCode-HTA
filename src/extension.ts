@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import ts from 'typescript';
 import path from 'path';
 import { registerWeb } from './web';
-import { registerTs } from './tsProviders';
+import { registerTs, jsDoc } from './tsProviders';
 
 const collection = vscode.languages.createDiagnosticCollection('hta');
 const SCRIPT_RE = /(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>)/gi;
@@ -134,7 +134,7 @@ const hover: vscode.HoverProvider = {
       return;
     }
     const code = new vscode.MarkdownString().appendCodeblock(ts.displayPartsToString(info.displayParts), 'typescript');
-    return new vscode.Hover([code, ts.displayPartsToString(info.documentation)]);
+    return new vscode.Hover([code, jsDoc(info.documentation, info.tags)]);
   }
 };
 
