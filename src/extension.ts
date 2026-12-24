@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import ts from 'typescript';
 import path from 'path';
+import { registerWeb } from './web';
 
 const collection = vscode.languages.createDiagnosticCollection('hta');
 const SCRIPT_RE = /(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>)/gi;
@@ -170,8 +171,9 @@ function close(doc: vscode.TextDocument) {
 
 export function activate(context: vscode.ExtensionContext) {
   typesFile = norm(path.join(context.extensionPath, 'types', 'hta.d.ts'));
-  // const selector: vscode.DocumentSelector = { scheme: 'file', pattern: '**/*.[hH][tT][aA]' };
   const selector: vscode.DocumentSelector = { language: 'hta' };
+
+  registerWeb(context, selector);
 
   context.subscriptions.push(
     collection,

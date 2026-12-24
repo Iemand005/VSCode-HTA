@@ -28,7 +28,8 @@
         ],
         "extensions": [
           ".hta"
-        ]
+        ],
+        "configuration": "./language-configuration.json"
       },
       {
         "id": "html",
@@ -94,6 +95,8 @@
     "@types/activex-interop": "^0.0.7",
     "@types/activex-iwshruntimelibrary": "^0.0.6",
     "@types/activex-scripting": "^1.0.12",
-    "@types/activex-shell": "^1.0.8"
+    "@types/activex-shell": "^1.0.8",
+    "vscode-css-languageservice": "^6.3.10",
+    "vscode-html-languageservice": "^5.6.2"
   }
 }
